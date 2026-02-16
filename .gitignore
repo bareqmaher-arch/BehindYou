@@ -1,0 +1,21 @@
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual Environment
+.venv/
+env/
+venv/
+
+# Build artifacts
+dist/
+build/
+*.spec
+
+# Logs
+*.log
+privacy_shield_log.txt
+
+# IDE settings
+.vscode/
+.idea/
