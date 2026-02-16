@@ -44,7 +44,7 @@ TRANSLATIONS = {
         'lang_label': "اللغة / Language",
         'sensitivity_label': "حساسية الكشف (Sensitivity):",
         'mode_office': "وضع المكتب (دقيق - للمسافات القريبة)",
-        'mode_cafe': "وضع حساس (للمقاهي - يكشف عن بعد)",
+        'mode_cafe': "وضع ذكي (للمقاهي - يكشف النظر للشاشة)",
         'intrusions': "عدد محاولات التطفل اليوم:",
         'faces_detected': "تم اكتشاف وجوه:",
         'confidence': "مؤشر الثقة:",
@@ -72,7 +72,7 @@ TRANSLATIONS = {
         'lang_label': "Language / اللغة",
         'sensitivity_label': "Detection Sensitivity:",
         'mode_office': "Office Mode (Strict - Close Range)",
-        'mode_cafe': "Sensitive Mode (Cafe - Long Range)",
+        'mode_cafe': "Smart Mode (Cafe - Detects Gaze)",
         'intrusions': "Intrusions Today:",
         'faces_detected': "Faces Detected:",
         'confidence': "Confidence:",
@@ -119,17 +119,24 @@ class FaceDetector:
         
         # Load the cascade
         cascade_path = os.path.join(cv2.data.haarcascades, 'haarcascade_frontalface_default.xml')
+        eye_cascade_path = os.path.join(cv2.data.haarcascades, 'haarcascade_eye.xml')
+        
         if not os.path.exists(cascade_path):
              # Fallback if cv2.data is not correct
              cascade_path = 'haarcascade_frontalface_default.xml'
+             eye_cascade_path = 'haarcascade_eye.xml'
              if not os.path.exists(cascade_path):
                  log_message("Warning: Haar Cascade file not found! Attempting to download or use default path.")
         
         self.face_cascade = cv2.CascadeClassifier(cascade_path)
+        self.eye_cascade = cv2.CascadeClassifier(eye_cascade_path)
         
         if self.face_cascade.empty():
             log_message("Error: Failed to load Haar Cascade classifier!")
             raise Exception("Could not load face detection model.")
+        
+        if self.eye_cascade.empty():
+            log_message("Warning: Eye cascade not found. Eye detection will be disabled.")
             
         self.set_sensitivity(sensitivity)
         log_message("OpenCV Face Detector Initialized.")
@@ -137,15 +144,17 @@ class FaceDetector:
     def set_sensitivity(self, mode):
         """Configure detection parameters based on mode."""
         self.mode = mode
-        if mode == 'cafe': # Sensitive (Far detection)
-            self.scale_factor = 1.05
-            self.min_neighbors = 3
-            self.min_size = (20, 20)
-            log_message("Face Detector: CAFE Mode (Sensitive)")
+        if mode == 'cafe': # Sensitive (Far detection but requires direct gaze)
+            self.scale_factor = 1.1 # Standard scaling
+            self.min_neighbors = 5 # Standard neighbors to avoid noise
+            self.min_size = (30, 30) # Ignore tiny blobs
+            self.require_gaze = True # New Feature: Check for eyes
+            log_message("Face Detector: CAFE Mode (Smart Gaze Detection)")
         else: # Office (Strict/Close)
             self.scale_factor = 1.2
             self.min_neighbors = 6
             self.min_size = (40, 40)
+            self.require_gaze = False
             log_message("Face Detector: OFFICE Mode (Strict)")
 
     def detect_faces(self, frame):
@@ -165,8 +174,34 @@ class FaceDetector:
                 flags=cv2.CASCADE_SCALE_IMAGE
             )
             
-            count = len(faces)
-            return count
+            verified_faces = 0
+            
+            for (x, y, w, h) in faces:
+                if self.require_gaze and not self.eye_cascade.empty():
+                    # Extract face ROI
+                    roi_gray = gray[y:y+h, x:x+w]
+                    
+                    # Detect eyes within the face
+                    # Eyes are usually in the top half of the face, optimization
+                    roi_gray_top = roi_gray[0:int(h*0.6), :]
+                    
+                    eyes = self.eye_cascade.detectMultiScale(
+                        roi_gray_top, 
+                        scaleFactor=1.1, 
+                        minNeighbors=3, # Slightly relaxed for eyes as they are small
+                        minSize=(10, 10)
+                    )
+                    
+                    if len(eyes) >= 1:
+                        # Eyes detected -> Likely looking at screen
+                        verified_faces += 1
+                    else:
+                        # No eyes -> Profile or looking away -> Ignore in Cafe Mode
+                        pass
+                else:
+                    verified_faces += 1
+            
+            return verified_faces
         except Exception as e:
             log_message(f"Error in detection: {e}")
             return 0
@@ -265,7 +300,7 @@ class SettingsDialog:
 
         # Center the window
         window_width = 450
-        window_height = 550
+        window_height = 650 # Increased from 550 to show Start button
         screen_width = self.root.winfo_screenwidth()
         screen_height = self.root.winfo_screenheight()
         x = (screen_width // 2) - (window_width // 2)

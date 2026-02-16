@@ -9,7 +9,7 @@ BehindYou is an intelligent privacy protection application that detects when som
 - **Auto-Pause**: Simulates media key presses to pause video/music when an intruder is detected.
 - **Sensitivity Modes**:
   - **Office Mode**: Strict detection for close-range monitoring (reduces false positives).
-  - **Cafe Mode**: High sensitivity for long-range detection in public spaces.
+  - **Smart Mode (Cafe)**: Intelligent detection that checks if the person is looking at the screen (Gaze Detection) to ignore passersby.
 - **Confidence Scoring**: Advanced smoothing algorithm to prevent flickering (requires multiple frames of detection).
 - **Global Hotkey**: Toggle monitoring with `Ctrl+Shift+P`.
 - **Multi-Language Support**: Arabic and English interface.
